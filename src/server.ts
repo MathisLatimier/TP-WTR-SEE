@@ -1,6 +1,7 @@
 import express from "express";
 import { db, initDb, getUsers, getProducts, getOrders, nextId } from "./db.ts";
 import type { Order, Status } from "./types.ts";
+import { subscribe, broadcast } from "./sse.ts";
 
 const app = express();
 app.use(express.json());
@@ -8,6 +9,8 @@ app.use(express.static("public"));
 
 await initDb();
 
+
+app.get("/events", subscribe);
 
 app.get("/users", async (_req, res) => {
   res.json(await getUsers());
@@ -56,7 +59,9 @@ app.post("/orders", async (req, res) => {
     return void res.status(409).json({ error: "Stock insuffisant", stock: product.stock });
   }
 
-  await db.push(`/products[${productIndex}]/stock`, product.stock - quantity);
+  const stock = product.stock - quantity;
+  await db.push(`/products[${productIndex}]/stock`, stock);
+  broadcast({ event: "stock", data: { ...product, stock } });
 
   const order: Order = {
     id: nextId(await getOrders()),
@@ -67,6 +72,7 @@ app.post("/orders", async (req, res) => {
     createdAt: new Date().toISOString(),
   };
   await db.push("/orders[]", order);
+  broadcast({ event: "order-created", data: order });
   res.status(201).json(order);
 });
 
@@ -88,6 +94,7 @@ app.post("/orders/:id/advance", async (req, res) => {
 
   const updated: Order = { ...order, status };
   await db.push(`/orders[${index}]`, updated);
+  broadcast({ event: "order-status", data: updated });
   if (status === "shipped") scheduleDelivery(updated.id);
   res.json(updated);
 });
@@ -100,7 +107,9 @@ function scheduleDelivery(orderId: Order["id"]): void {
     const index = orders.findIndex((o) => o.id === orderId);
     const order = orders[index];
     if (order?.status !== "shipped") return;
-    await db.push(`/orders[${index}]/status`, "delivered" satisfies Status);
+    const delivered: Order = { ...order, status: "delivered" };
+    await db.push(`/orders[${index}]`, delivered);
+    broadcast({ event: "order-status", data: delivered });
   }, DELIVERY_DELAY_MS);
 }
 
@@ -122,11 +131,14 @@ app.post("/orders/:id/cancel", async (req, res) => {
   const productIndex = products.findIndex((p) => p.id === order.productId);
   const product = products[productIndex];
   if (product) {
-    await db.push(`/products[${productIndex}]/stock`, product.stock + order.quantity);
+    const stock = product.stock + order.quantity;
+    await db.push(`/products[${productIndex}]/stock`, stock);
+    broadcast({ event: "stock", data: { ...product, stock } });
   }
 
   const updated: Order = { ...order, status: "cancelled" };
   await db.push(`/orders[${index}]`, updated);
+  broadcast({ event: "order-cancelled", data: updated });
   res.json(updated);
 });
 

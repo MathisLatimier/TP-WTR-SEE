@@ -21,3 +21,7 @@ http://localhost:3000
 | `POST /orders` | `{ userId, productId, quantity }` | 201, 400, 404 (client/produit), 409 (stock) |
 | `POST /orders/:id/advance` | | 200, 404, 409 (livrée ou annulée) |
 | `POST /orders/:id/cancel` | | 200, 404, 409 (pas en préparation) |
+
+## SSE
+
+`GET /events` : `order-created`, `order-status`, `order-cancelled` (data : la commande), `stock` (data : le produit).
