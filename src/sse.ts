@@ -17,6 +17,7 @@ function open(res: Response): void {
     Connection: "keep-alive",
   });
   res.flushHeaders();
+  res.write("retry: 5000\n\n");
 }
 
 export function subscribe(_req: Request, res: Response): void {
