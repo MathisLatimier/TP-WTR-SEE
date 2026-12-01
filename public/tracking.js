@@ -19,11 +19,8 @@ fetch(`/orders/${orderId}`)
     document.getElementById("status").textContent = "Commande introuvable";
   });
 
-const source = new EventSource("/events");
+const source = new EventSource(`/orders/${orderId}/events`);
 
 for (const event of ["order-status", "order-cancelled"]) {
-  source.addEventListener(event, (e) => {
-    const order = JSON.parse(e.data);
-    if (order.id === orderId) render(order);
-  });
+  source.addEventListener(event, (e) => render(JSON.parse(e.data)));
 }
