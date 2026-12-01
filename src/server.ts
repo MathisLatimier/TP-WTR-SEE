@@ -91,6 +91,28 @@ app.post("/orders/:id/advance", async (req, res) => {
   res.json(updated);
 });
 
+app.post("/orders/:id/cancel", async (req, res) => {
+  const orders = await getOrders();
+  const index = orders.findIndex((o) => o.id === Number(req.params.id));
+  const order = orders[index];
+  if (!order) return void res.status(404).json({ error: "Commande introuvable" });
+
+  if (order.status !== "preparing") {
+    return void res.status(409).json({ error: `Commande ${order.status}, annulation impossible` });
+  }
+
+  const products = await getProducts();
+  const productIndex = products.findIndex((p) => p.id === order.productId);
+  const product = products[productIndex];
+  if (product) {
+    await db.push(`/products[${productIndex}]/stock`, product.stock + order.quantity);
+  }
+
+  const updated: Order = { ...order, status: "cancelled" };
+  await db.push(`/orders[${index}]`, updated);
+  res.json(updated);
+});
+
 
 const PORT = Number(process.env.PORT) || 3000;
 app.listen(PORT, () => console.log(`http://localhost:${PORT}`));

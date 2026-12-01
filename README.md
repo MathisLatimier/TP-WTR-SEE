@@ -20,3 +20,4 @@ http://localhost:3000
 | `GET /orders/:id` | | 200, 404 |
 | `POST /orders` | `{ userId, productId, quantity }` | 201, 400, 404 (client/produit), 409 (stock) |
 | `POST /orders/:id/advance` | | 200, 404, 409 (livrée ou annulée) |
+| `POST /orders/:id/cancel` | | 200, 404, 409 (pas en préparation) |
