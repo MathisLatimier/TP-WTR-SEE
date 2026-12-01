@@ -88,8 +88,25 @@ app.post("/orders/:id/advance", async (req, res) => {
 
   const updated: Order = { ...order, status };
   await db.push(`/orders[${index}]`, updated);
+  if (status === "shipped") scheduleDelivery(updated.id);
   res.json(updated);
 });
+
+const DELIVERY_DELAY_MS = 20_000;
+
+function scheduleDelivery(orderId: Order["id"]): void {
+  setTimeout(async () => {
+    const orders = await getOrders();
+    const index = orders.findIndex((o) => o.id === orderId);
+    const order = orders[index];
+    if (order?.status !== "shipped") return;
+    await db.push(`/orders[${index}]/status`, "delivered" satisfies Status);
+  }, DELIVERY_DELAY_MS);
+}
+
+for (const order of await getOrders()) {
+  if (order.status === "shipped") scheduleDelivery(order.id);
+}
 
 app.post("/orders/:id/cancel", async (req, res) => {
   const orders = await getOrders();
