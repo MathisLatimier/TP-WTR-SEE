@@ -26,7 +26,7 @@ http://localhost:3000
 
 `GET /events` : tous les événements. `order-created`, `order-status`, `order-cancelled` (data : la commande), `stock` (data : le produit).
 
-`GET /orders/:id/events` : uniquement les événements de cette commande (404 si elle n'existe pas).
+`GET /orders/:id/events` : uniquement les événements de cette commande (404 si elle n'existe pas, 204 si elle est livrée ou annulée). Le flux se ferme après la livraison ou l'annulation.
 
 ## Page de suivi
 

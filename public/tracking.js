@@ -22,5 +22,9 @@ fetch(`/orders/${orderId}`)
 const source = new EventSource(`/orders/${orderId}/events`);
 
 for (const event of ["order-status", "order-cancelled"]) {
-  source.addEventListener(event, (e) => render(JSON.parse(e.data)));
+  source.addEventListener(event, (e) => {
+    const order = JSON.parse(e.data);
+    render(order);
+    if (order.status === "delivered" || order.status === "cancelled") source.close();
+  });
 }

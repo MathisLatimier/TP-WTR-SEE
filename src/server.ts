@@ -1,7 +1,7 @@
 import express from "express";
 import { db, initDb, getUsers, getProducts, getOrders, nextId } from "./db.ts";
 import type { Order, Status } from "./types.ts";
-import { subscribe, subscribeOrder, broadcast } from "./sse.ts";
+import { subscribe, subscribeOrder, broadcast, isFinal } from "./sse.ts";
 
 const app = express();
 app.use(express.json());
@@ -33,6 +33,7 @@ app.get("/orders/:id", async (req, res) => {
 app.get("/orders/:id/events", async (req, res) => {
   const order = (await getOrders()).find((o) => o.id === Number(req.params.id));
   if (!order) return void res.status(404).json({ error: "Commande introuvable" });
+  if (isFinal(order.status)) return void res.status(204).end();
   subscribeOrder(order.id, res);
 });
 

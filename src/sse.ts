@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import type { Order, Product } from "./types.ts";
+import type { Order, Product, Status } from "./types.ts";
 
 export type SseEvent =
   | { event: "order-created"; data: Order }
@@ -41,5 +41,13 @@ export function broadcast(sseEvent: SseEvent): void {
   const message = `event: ${sseEvent.event}\ndata: ${JSON.stringify(sseEvent.data)}\n\n`;
   for (const res of clients) res.write(message);
   if (sseEvent.event === "stock") return;
-  for (const res of orderClients.get(sseEvent.data.id) ?? []) res.write(message);
+  const ended = isFinal(sseEvent.data.status);
+  for (const res of orderClients.get(sseEvent.data.id) ?? []) {
+    res.write(message);
+    if (ended) res.end();
+  }
+}
+
+export function isFinal(status: Status): boolean {
+  return status === "delivered" || status === "cancelled";
 }
