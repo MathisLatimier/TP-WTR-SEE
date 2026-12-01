@@ -1,6 +1,6 @@
 import express from "express";
 import { db, initDb, getUsers, getProducts, getOrders, nextId } from "./db.ts";
-import type { Order } from "./types.ts";
+import type { Order, Status } from "./types.ts";
 
 const app = express();
 app.use(express.json());
@@ -68,6 +68,27 @@ app.post("/orders", async (req, res) => {
   };
   await db.push("/orders[]", order);
   res.status(201).json(order);
+});
+
+const nextStatus: Partial<Record<Status, Status>> = {
+  preparing: "shipped",
+  shipped: "delivered",
+};
+
+app.post("/orders/:id/advance", async (req, res) => {
+  const orders = await getOrders();
+  const index = orders.findIndex((o) => o.id === Number(req.params.id));
+  const order = orders[index];
+  if (!order) return void res.status(404).json({ error: "Commande introuvable" });
+
+  const status = nextStatus[order.status];
+  if (!status) {
+    return void res.status(409).json({ error: `Commande ${order.status}, statut final` });
+  }
+
+  const updated: Order = { ...order, status };
+  await db.push(`/orders[${index}]`, updated);
+  res.json(updated);
 });
 
 
