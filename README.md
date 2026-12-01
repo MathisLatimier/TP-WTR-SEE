@@ -1,4 +1,4 @@
-# WTR — TP noté 1 : suivi de commandes en direct (SSE)
+# WTR TP noté 1 : suivi de commandes en direct (SSE)
 
 Dépôt Git : **TODO lien du dépôt**
 
@@ -8,23 +8,14 @@ Dépôt Git : **TODO lien du dépôt**
 docker compose up --build -d
 ```
 
-L'application répond sur http://localhost:3000. Les données sont persistées dans `data/db.json` (JsonDB).
+http://localhost:3000
 
-En local sans Docker : `npm install` puis `npm run dev`.
+## API
 
-## API REST
-
-| Méthode | Route       | Description              | Codes |
-|---------|-------------|--------------------------|-------|
-| GET     | `/users`    | Liste des utilisateurs   | 200   |
-| GET     | `/products` | Liste des produits       | 200   |
-| GET     | `/orders`   | Liste des commandes      | 200   |
-
-TODO : routes de création, changement de statut, annulation, flux SSE.
-
-## Avancement
-
-| Exigence | État |
-|----------|------|
-| F1 – F10 | TODO |
-| B1 – B4  | TODO |
+| Route | Corps | Codes |
+|-------|-------|-------|
+| `GET /users` | | 200 |
+| `GET /products` | | 200 |
+| `GET /orders` | | 200 |
+| `GET /orders/:id` | | 200, 404 |
+| `POST /orders` | `{ userId, productId, quantity }` | 201, 400, 404 (client/produit), 409 (stock) |

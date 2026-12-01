@@ -1,5 +1,6 @@
 import express from "express";
-import { initDb, getUsers, getProducts, getOrders } from "./db.ts";
+import { db, initDb, getUsers, getProducts, getOrders, nextId } from "./db.ts";
+import type { Order } from "./types.ts";
 
 const app = express();
 app.use(express.json());
@@ -18,6 +19,55 @@ app.get("/products", async (_req, res) => {
 
 app.get("/orders", async (_req, res) => {
   res.json(await getOrders());
+});
+
+app.get("/orders/:id", async (req, res) => {
+  const order = (await getOrders()).find((o) => o.id === Number(req.params.id));
+  if (!order) return void res.status(404).json({ error: "Commande introuvable" });
+  res.json(order);
+});
+
+function isPositiveInt(v: unknown): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v > 0;
+}
+
+function isValidOrderBody(b: unknown): b is Pick<Order, "userId" | "productId" | "quantity"> {
+  const o = b as Record<string, unknown> | undefined;
+  return isPositiveInt(o?.userId) && isPositiveInt(o?.productId) && isPositiveInt(o?.quantity);
+}
+
+app.post("/orders", async (req, res) => {
+  if (!isValidOrderBody(req.body)) {
+    return void res
+      .status(400)
+      .json({ error: "userId, productId et quantity doivent être des entiers positifs" });
+  }
+  const { userId, productId, quantity } = req.body;
+
+  const user = (await getUsers()).find((u) => u.id === userId);
+  if (!user) return void res.status(404).json({ error: "Utilisateur introuvable" });
+
+  const products = await getProducts();
+  const productIndex = products.findIndex((p) => p.id === productId);
+  const product = products[productIndex];
+  if (!product) return void res.status(404).json({ error: "Produit introuvable" });
+
+  if (product.stock < quantity) {
+    return void res.status(409).json({ error: "Stock insuffisant", stock: product.stock });
+  }
+
+  await db.push(`/products[${productIndex}]/stock`, product.stock - quantity);
+
+  const order: Order = {
+    id: nextId(await getOrders()),
+    userId,
+    productId,
+    quantity,
+    status: "preparing",
+    createdAt: new Date().toISOString(),
+  };
+  await db.push("/orders[]", order);
+  res.status(201).json(order);
 });
 
 
