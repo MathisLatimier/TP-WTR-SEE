@@ -25,3 +25,7 @@ http://localhost:3000
 ## SSE
 
 `GET /events` : `order-created`, `order-status`, `order-cancelled` (data : la commande), `stock` (data : le produit).
+
+## Page de suivi
+
+http://localhost:3000/?id=1
