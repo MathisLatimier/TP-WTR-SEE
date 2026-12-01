@@ -30,4 +30,4 @@ http://localhost:3000
 
 ## Page de suivi
 
-http://localhost:3000/?id=1
+http://localhost:3000/?id=[id_de_la_commande]
