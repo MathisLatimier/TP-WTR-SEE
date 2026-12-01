@@ -7,8 +7,12 @@ export type SseEvent =
   | { event: "order-cancelled"; data: Order }
   | { event: "stock"; data: Product };
 
+type SentEvent = { id: string; message: string };
+
 const clients = new Set<Response>();
 const orderClients = new Map<Order["id"], Set<Response>>();
+const orderHistory = new Map<Order["id"], SentEvent[]>();
+let lastId = 0;
 
 function open(res: Response): void {
   res.writeHead(200, {
@@ -26,28 +30,44 @@ export function subscribe(_req: Request, res: Response): void {
   res.on("close", () => clients.delete(res));
 }
 
-export function subscribeOrder(orderId: Order["id"], res: Response): void {
+export function subscribeOrder(order: Order, lastEventId: string | undefined, res: Response): void {
+  const history = orderHistory.get(order.id) ?? [];
+  const index = history.findIndex((e) => e.id === lastEventId);
+  const missed = index === -1 ? [] : history.slice(index + 1);
+
+  if (isFinal(order.status) && missed.length === 0) return void res.status(204).end();
+
   open(res);
-  const subscribers = orderClients.get(orderId) ?? new Set<Response>();
-  orderClients.set(orderId, subscribers);
+  for (const e of missed) res.write(e.message);
+  if (isFinal(order.status)) return void res.end();
+
+  const subscribers = orderClients.get(order.id) ?? new Set<Response>();
+  orderClients.set(order.id, subscribers);
   subscribers.add(res);
   res.on("close", () => {
     subscribers.delete(res);
-    if (subscribers.size === 0) orderClients.delete(orderId);
+    if (subscribers.size === 0) orderClients.delete(order.id);
   });
 }
 
 export function broadcast(sseEvent: SseEvent): void {
-  const message = `event: ${sseEvent.event}\ndata: ${JSON.stringify(sseEvent.data)}\n\n`;
+  const id = String(++lastId);
+  const message = `id: ${id}\nevent: ${sseEvent.event}\ndata: ${JSON.stringify(sseEvent.data)}\n\n`;
   for (const res of clients) res.write(message);
   if (sseEvent.event === "stock") return;
+
+  const orderId = sseEvent.data.id;
+  const history = orderHistory.get(orderId) ?? [];
+  history.push({ id, message });
+  orderHistory.set(orderId, history);
+
   const ended = isFinal(sseEvent.data.status);
-  for (const res of orderClients.get(sseEvent.data.id) ?? []) {
+  for (const res of orderClients.get(orderId) ?? []) {
     res.write(message);
     if (ended) res.end();
   }
 }
 
-export function isFinal(status: Status): boolean {
+function isFinal(status: Status): boolean {
   return status === "delivered" || status === "cancelled";
 }
