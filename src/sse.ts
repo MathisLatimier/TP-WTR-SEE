@@ -39,6 +39,8 @@ export function subscribeOrder(order: Order, lastEventId: string | undefined, re
 
   open(res);
   for (const e of missed) res.write(e.message);
+  const last = history.at(-1);
+  if (last && missed.length === 0) res.write(`id: ${last.id}\n\n`);
   if (isFinal(order.status)) return void res.end();
 
   const subscribers = orderClients.get(order.id) ?? new Set<Response>();
